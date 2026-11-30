@@ -14,6 +14,7 @@ readable seconds, minutes, hours and days on scoreboard objectives.
 - **Version**: v1.0
 - **Target game version**: Minecraft 1.21.11
 - **Pack format**: `94` (declared as both `min_format` and `max_format`)
+- **Requires**: a Vanilla Tweaks datapack supplying the `hc_playTick` objective
 
 ## 1. Purpose
 
@@ -49,7 +50,7 @@ Time-Tracker/
 `load.mcfunction` announces itself with a gold chat message, then creates three groups
 of objectives.
 
-- **Source** — `tickPlayed`, bound to the vanilla statistic `minecraft.custom:minecraft.play_time`
+- **Source** — `tickPlayed`, bound to the vanilla statistic `minecraft.custom:minecraft.play_time`. Note that the conversion chain does not actually read this; see [External dependency](#external-dependency-on-a-vanilla-tweaks-datapack) below.
 - **Working values** — `calcSeconds`, `calcMinutes`, `calcHours`, `calcDays` (all `dummy`)
 - **Display values** — `displaySeconds`, `displayMinutes`, `displayHours`, `displayDays`, each with a gray display name such as `Seconds Played`
 - **Constants** — a `constants` objective holding the fake players `#60` (60), `#20` (20) and `#24` (24)
@@ -58,7 +59,7 @@ of objectives.
 
 `tick.mcfunction` walks the units downward, each step dividing the previous result:
 
-- ticks ÷ 20 → `calcSeconds`
+- `hc_playTick` ÷ 20 → `calcSeconds`
 - `calcSeconds` ÷ 60 → `calcMinutes`
 - `calcMinutes` ÷ 60 → `calcHours`
 - `calcHours` ÷ 24 → `calcDays`
@@ -69,35 +70,40 @@ seconds reads `0` minutes, not `1`.
 
 ## 4. Review Findings
 
-### Blocking defect: the source objective name does not exist
+### External dependency on a Vanilla Tweaks datapack
 
-`tick.mcfunction` line 2 reads from an objective called `hc_playTick`:
+`tick.mcfunction` reads its source value from an objective called `hc_playTick`:
 
 ```
 execute as @a run scoreboard players operation @s calcSeconds = @s hc_playTick
 ```
 
-No such objective is ever created. `load.mcfunction` creates the playtime objective as
-`tickPlayed`. The line immediately below it is a commented-out variant referencing a
-third name, `ts_PlayTime`:
+That objective is **not** created by this pack. It is provided by a separate Vanilla
+Tweaks datapack, which uses the `hc_` prefix for its objectives. The dependency is
+deliberate — this pack consumes a counter another pack already maintains rather than
+duplicating it.
+
+The consequence is an install-order requirement: without the Vanilla Tweaks pack present
+and loaded, `hc_playTick` does not exist, `calcSeconds` never populates, and all four
+display objectives read `0`. Nothing errors visibly, so a missing dependency looks
+identical to a broken pack. This is the first thing to check if the numbers stay at zero.
+
+The line below it is a commented-out alternative source, `ts_PlayTime`, kept as a
+reminder of a second pack the value could be pulled from instead:
 
 ```
 #execute as @a run scoreboard players operation @s calcSeconds = @s ts_PlayTime
 ```
 
-The `hc_` and `ts_` prefixes suggest this function was adapted from two other packs and
-the objective name was never reconciled with the one `load.mcfunction` actually creates.
-
-**Effect**: `calcSeconds` is never populated, so the entire chain below it stays at zero
-and all four display objectives read `0` indefinitely. The pack loads without error and
-appears healthy, which makes this easy to miss.
-
-**Fix**: change the reference to `tickPlayed`.
-
 ### Unused objectives
 
-`60conversion`, `20conversion` and `24conversion` are created on load but never read or
-written anywhere. The divisions are performed with the `constants` objective instead.
+Because the source value comes from Vanilla Tweaks, the `tickPlayed` objective that
+`load.mcfunction` creates — bound to `minecraft.custom:minecraft.play_time` — is never
+read by anything. It is a self-sufficient fallback source that the conversion chain does
+not currently use. Either wire the chain to it so the pack can stand alone, or drop it.
+
+`60conversion`, `20conversion` and `24conversion` are also created on load and never read
+or written anywhere. The divisions are performed with the `constants` objective instead.
 They appear to be an abandoned first approach and can be deleted.
 
 ### Nothing is ever displayed
@@ -122,6 +128,13 @@ edit, at the cost of not being warned when something breaks.
 
 ## 5. Installation
 
+### Prerequisite
+
+This pack requires the Vanilla Tweaks datapack that provides the `hc_playTick` objective.
+Install and load that pack first, or the display values will sit at `0` with no error.
+
+### Steps
+
 - Place the `Time-Tracker` folder, or a zip of its contents, in `<world>/datapacks/`
 - The pack root must contain `pack.mcmeta` — zip the *contents*, not the parent folder
 - Run `/reload`, or restart the server
@@ -135,7 +148,8 @@ To show a unit in the sidebar:
 
 ## 6. Outstanding Work
 
-- [ ] Fix the `hc_playTick` reference so the conversion chain actually runs
+- [ ] Name the specific Vanilla Tweaks pack that supplies `hc_playTick` in this README
+- [ ] Decide whether to wire the chain to `tickPlayed` so the pack can run standalone
 - [ ] Remove the three unused `*conversion` objectives
 - [ ] Decide whether `load.mcfunction` should set a default sidebar
 - [ ] Consider running the conversion on an interval instead of every tick
