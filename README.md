@@ -12,8 +12,8 @@ readable seconds, minutes, hours and days on scoreboard objectives.
 
 - **Namespace**: `time_tracker`
 - **Version**: v1.0
-- **Target game version**: Minecraft 1.21.11
-- **Pack format**: `94` (declared as both `min_format` and `max_format`)
+- **Target game versions**: Minecraft 1.21.11 through 26.3
+- **Pack format**: `min_format` `[94, 1]` (1.21.11) to `max_format` `[121, 0]` (26.3)
 - **Requires**: the Vanilla Tweaks **Track Statistics** datapack (Informative category)
 
 ## 1. Purpose
@@ -134,11 +134,16 @@ often; minutes, hours and days change rarely. Gating the upper units behind a ti
 running the whole chain on an interval rather than every tick, would cut this
 substantially with no visible difference.
 
-### Narrow version window
+### Version window
 
-`min_format` and `max_format` are both `[94, 1]`, so the pack refuses to load on any
-other pack format. Widening `max_format` would let it survive a game update without an
-edit, at the cost of not being warned when something breaks.
+`min_format` is `[94, 1]` (1.21.11) and `max_format` is `[121, 0]` (26.3), so the pack
+loads on either and on the releases between. It was originally pinned to `[94, 1]` at
+both ends, which meant it refused to load on anything but 1.21.11.
+
+The trade-off of the wider window is that a breaking change inside the range no longer
+stops the pack loading — it would fail quietly at runtime instead. That matters more here
+than for most packs, because this pack already fails quietly when its dependency is
+missing. See [Verifying on 26.3](#7-verifying-on-263).
 
 ## 5. Installation
 
@@ -164,12 +169,31 @@ To show a unit in the sidebar:
 ## 6. Outstanding Work
 
 - [ ] Decide whether to wire the chain to `tickPlayed` so the pack can run standalone
-- [ ] Re-confirm `hc_playTick` against current Track Statistics 1.1.17
+- [ ] Re-confirm `hc_playTick` against the 26.3 build of Track Statistics
 - [ ] Remove the three unused `*conversion` objectives
 - [ ] Decide whether `load.mcfunction` should set a default sidebar
 - [ ] Consider running the conversion on an interval instead of every tick
-- [ ] Widen `max_format` if the pack should survive game updates
+- [x] Widen `max_format` so the pack loads on 26.3
 
-## 7. Related
+## 7. Verifying on 26.3
+
+The pack format was raised to cover 26.3, but the commands themselves have not been run
+on 26.3. The dependency adds a wrinkle: Vanilla Tweaks publishes per-version builds, so
+Track Statistics must be re-downloaded for 26.3 rather than carried over.
+
+Because a missing or renamed source objective produces no error, work through these in
+order — the first two separate a dependency problem from a syntax problem:
+
+- [ ] Download Track Statistics for 26.3 and load it before this pack
+- [ ] `/scoreboard objectives list` includes `hc_playTick`
+- [ ] The gold `[Time Tracker] Loaded` message appears on `/reload`
+- [ ] `/scoreboard players get <player> displayHours` returns a non-zero value after an hour
+- [ ] The server console shows no repeating command errors
+
+If `hc_playTick` is absent from the objectives list, the dependency is the problem, not
+this pack. If it is present but `displaySeconds` stays at `0`, the failure is in
+`tick.mcfunction` and the console is the place to look.
+
+## 8. Related
 
 - [Faster Ghasts Datapack](../Faster-Ghasts/README.md) — companion pack for the same server
