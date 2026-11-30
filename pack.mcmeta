@@ -1,0 +1,9 @@
+{
+    "pack": {
+        "description": {
+            "translate": "Tracks player seconds, minutes, hours and days of playtime"
+        },
+        "min_format": [94, 1],
+        "max_format": [94, 1]
+    }
+}
