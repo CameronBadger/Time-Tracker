@@ -14,7 +14,7 @@ readable seconds, minutes, hours and days on scoreboard objectives.
 - **Version**: v1.0
 - **Target game version**: Minecraft 1.21.11
 - **Pack format**: `94` (declared as both `min_format` and `max_format`)
-- **Requires**: a Vanilla Tweaks datapack supplying the `hc_playTick` objective
+- **Requires**: the Vanilla Tweaks **Track Statistics** datapack (Informative category)
 
 ## 1. Purpose
 
@@ -70,7 +70,7 @@ seconds reads `0` minutes, not `1`.
 
 ## 4. Review Findings
 
-### External dependency on a Vanilla Tweaks datapack
+### External dependency on Vanilla Tweaks Track Statistics
 
 `tick.mcfunction` reads its source value from an objective called `hc_playTick`:
 
@@ -78,22 +78,36 @@ seconds reads `0` minutes, not `1`.
 execute as @a run scoreboard players operation @s calcSeconds = @s hc_playTick
 ```
 
-That objective is **not** created by this pack. It is provided by a separate Vanilla
-Tweaks datapack, which uses the `hc_` prefix for its objectives. The dependency is
-deliberate — this pack consumes a counter another pack already maintains rather than
-duplicating it.
+That objective is **not** created by this pack. It comes from the Vanilla Tweaks
+[Track Statistics](https://vanillatweaks.net/picker/datapacks/) datapack, which prefixes
+its objectives with `hc_` and exposes the raw tick counter as `hc_playTick` ("Play
+Ticks"). The dependency is deliberate — this pack consumes a counter another pack already
+maintains rather than duplicating it.
 
-The consequence is an install-order requirement: without the Vanilla Tweaks pack present
-and loaded, `hc_playTick` does not exist, `calcSeconds` never populates, and all four
-display objectives read `0`. Nothing errors visibly, so a missing dependency looks
-identical to a broken pack. This is the first thing to check if the numbers stay at zero.
+The consequence is an install-order requirement: without Track Statistics present and
+loaded, `hc_playTick` does not exist, `calcSeconds` never populates, and all four display
+objectives read `0`. Nothing errors visibly, so a missing dependency looks identical to a
+broken pack. This is the first thing to check if the numbers stay at zero.
 
-The line below it is a commented-out alternative source, `ts_PlayTime`, kept as a
-reminder of a second pack the value could be pulled from instead:
+### The commented-out line is the other Vanilla Tweaks pack
+
+Directly below the active line sits a commented alternative:
 
 ```
 #execute as @a run scoreboard players operation @s calcSeconds = @s ts_PlayTime
 ```
+
+`ts_` is the prefix used by **Track Raw Statistics**, the sibling Vanilla Tweaks pack.
+So the two lines are the same value sourced from two different packs, and switching
+dependency is a matter of swapping which line is commented. Both expose playtime in
+ticks, so the `÷ 20` below stays correct either way.
+
+Two notes on this mapping. The objective names were confirmed against a third-party
+thread documenting Track Statistics 1.1.5 and Track Raw Statistics 1.7.0, while the
+current releases are 1.1.17 and 1.7.11 — so if the chain ever silently zeroes after a
+Vanilla Tweaks update, re-check the objective name first. Track Statistics also offers
+`hc_playTime` in minutes; this pack deliberately takes the tick value instead and derives
+every unit itself, which keeps the whole chain consistent.
 
 ### Unused objectives
 
@@ -130,8 +144,9 @@ edit, at the cost of not being warned when something breaks.
 
 ### Prerequisite
 
-This pack requires the Vanilla Tweaks datapack that provides the `hc_playTick` objective.
-Install and load that pack first, or the display values will sit at `0` with no error.
+This pack requires the Vanilla Tweaks **Track Statistics** datapack, found under the
+Informative category of the [datapack picker](https://vanillatweaks.net/picker/datapacks/).
+Install and load it first, or the display values will sit at `0` with no error.
 
 ### Steps
 
@@ -148,8 +163,8 @@ To show a unit in the sidebar:
 
 ## 6. Outstanding Work
 
-- [ ] Name the specific Vanilla Tweaks pack that supplies `hc_playTick` in this README
 - [ ] Decide whether to wire the chain to `tickPlayed` so the pack can run standalone
+- [ ] Re-confirm `hc_playTick` against current Track Statistics 1.1.17
 - [ ] Remove the three unused `*conversion` objectives
 - [ ] Decide whether `load.mcfunction` should set a default sidebar
 - [ ] Consider running the conversion on an interval instead of every tick
